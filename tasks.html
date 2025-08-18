@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tasks — MBOSEPrep</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+  <style>
+    body{background:linear-gradient(135deg,#0b1220,#111827);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto}
+    .glass{background:rgba(255,255,255,.06);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12)}
+    .chip{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+    .col{min-height:14rem}
+    .drag-over{outline:2px dashed rgba(255,255,255,.3)}
+    .priority-low{background:#065f46}
+    .priority-med{background:#92400e}
+    .priority-high{background:#7f1d1d}
+  </style>
+</head>
+<body class="min-h-screen text-white">
+  <header class="p-4 md:p-6 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <button onclick="history.back()" class="chip px-3 py-2 rounded-xl hover:bg-white/10 transition">
+        <i class="fa-solid fa-arrow-left"></i>
+      </button>
+      <h1 class="text-2xl md:text-3xl font-bold"><span class="text-indigo-300">MBOSE</span>Prep — Tasks</h1>
+    </div>
+    <div class="flex gap-2">
+      <button id="exportBtn" class="chip px-3 py-2 rounded-xl hover:bg-white/10 transition"><i class="fa-solid fa-file-export mr-2"></i>Export</button>
+      <label class="chip px-3 py-2 rounded-xl hover:bg-white/10 transition cursor-pointer">
+        <i class="fa-solid fa-file-import mr-2"></i>Import
+        <input id="importInput" type="file" accept="application/json" class="hidden">
+      </label>
+      <button id="clearBtn" class="chip px-3 py-2 rounded-xl hover:bg-white/10 transition"><i class="fa-solid fa-trash mr-2"></i>Clear</button>
+    </div>
+  </header>
+
+  <main class="p-4 md:p-6">
+    <!-- Add Task Bar -->
+    <section class="glass rounded-2xl p-4 md:p-6 mb-6">
+      <div class="grid md:grid-cols-5 gap-3">
+        <input id="title" class="w-full px-3 py-2 rounded-xl text-black" placeholder="Task title" />
+        <input id="category" class="w-full px-3 py-2 rounded-xl text-black" placeholder="Category (e.g., Math, Physics)" />
+        <select id="priority" class="w-full px-3 py-2 rounded-xl text-black">
+          <option value="low">Low priority</option>
+          <option value="med" selected>Medium priority</option>
+          <option value="high">High priority</option>
+        </select>
+        <input id="due" type="date" class="w-full px-3 py-2 rounded-xl text-black" />
+        <button id="addBtn" class="chip px-4 py-2 rounded-xl hover:bg-white/10 transition"><i class="fa-solid fa-plus mr-2"></i>Add Task</button>
+      </div>
+    </section>
+
+    <!-- View Switcher -->
+    <div class="flex flex-wrap gap-2 mb-4">
+      <button data-view="list" class="view-btn chip px-3 py-2 rounded-xl hover:bg-white/10 transition">To‑Do List</button>
+      <button data-view="categories" class="view-btn chip px-3 py-2 rounded-xl hover:bg-white/10 transition">Categorized</button>
+      <button data-view="calendar" class="view-btn chip px-3 py-2 rounded-xl hover:bg-white/10 transition">Calendar</button>
+      <button data-view="kanban" class="view-btn chip px-3 py-2 rounded-xl hover:bg-white/10 transition">Kanban</button>
+      <div class="ml-auto flex gap-2">
+        <input id="search" placeholder="Search…" class="px-3 py-2 rounded-xl text-black" />
+        <select id="filterPriority" class="px-3 py-2 rounded-xl text-black">
+          <option value="">All priorities</option>
+          <option value="high">High</option>
+          <option value="med">Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Containers -->
+    <section id="listView" class="glass rounded-2xl p-4 md:p-6"></section>
+    <section id="categoriesView" class="glass rounded-2xl p-4 md:p-6 hidden"></section>
+    <section id="calendarView" class="glass rounded-2xl p-4 md:p-6 hidden"></section>
+    <section id="kanbanView" class="grid md:grid-cols-3 gap-4 hidden">
+      <div class="glass rounded-2xl p-4 col" data-col="todo">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-semibold">To Do</h3>
+          <span id="count-todo" class="text-xs opacity-70"></span>
+        </div>
+        <div class="dropzone" data-col="todo"></div>
+      </div>
+      <div class="glass rounded-2xl p-4 col" data-col="doing">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-semibold">In Progress</h3>
+          <span id="count-doing" class="text-xs opacity-70"></span>
+        </div>
+        <div class="dropzone" data-col="doing"></div>
+      </div>
+      <div class="glass rounded-2xl p-4 col" data-col="done">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-semibold">Done</h3>
+          <span id="count-done" class="text-xs opacity-70"></span>
+        </div>
+        <div class="dropzone" data-col="done"></div>
+      </div>
+    </section>
+  </main>
+
+<script>
+/** Simple localStorage-backed task manager */
+const KEY = 'mbose_tasks_v1';
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+const uid = () => Math.random().toString(36).slice(2);
+
+let state = load();
+
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ return []; } }
+function save(){ localStorage.setItem(KEY, JSON.stringify(state)); render(); }
+
+function addTask(){
+  const t = $('#title').value.trim();
+  if(!t) return;
+  state.push({
+    id: uid(),
+    title: t,
+    category: $('#category').value.trim(),
+    priority: $('#priority').value,
+    due: $('#due').value || null,
+    status: 'todo',
+    done: false,
+    createdAt: Date.now()
+  });
+  $('#title').value=''; $('#category').value=''; $('#priority').value='med'; $('#due').value='';
+  save();
+}
+
+function removeTask(id){ state = state.filter(x => x.id!==id); save(); }
+function toggleDone(id){ const x = state.find(t=>t.id===id); if(x){ x.done = !x.done; x.status = x.done?'done':x.status; save(); } }
+function setStatus(id, status){ const x = state.find(t=>t.id===id); if(x){ x.status = status; if(status==='done') x.done = true; save(); } }
+function updateTask(id, patch){ const x = state.find(t=>t.id===id); if(x){ Object.assign(x, patch); save(); } }
+
+$('#addBtn').onclick = addTask;
+
+$('#exportBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'tasks_export.json';
+  a.click();
+};
+
+$('#importInput').onchange = async (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const txt = await file.text();
+  try{
+    const data = JSON.parse(txt);
+    if(Array.isArray(data)){ state = data; save(); }
+    else alert('Invalid JSON');
+  }catch(err){ alert('Failed to parse file'); }
+};
+
+$('#clearBtn').onclick = () => { if(confirm('Clear all tasks?')){ state = []; save(); } };
+
+// View switching
+$$('.view-btn').forEach(btn => btn.onclick = ()=>{
+  const v = btn.dataset.view;
+  ['list','categories','calendar','kanban'].forEach(k=>$('#'+k+'View').classList.toggle('hidden', k!==v));
+  render();
+});
+
+$('#search').oninput = render;
+$('#filterPriority').onchange = render;
+
+function filtered(){
+  const q = $('#search').value.toLowerCase();
+  const fp = $('#filterPriority').value;
+  return state.filter(t => {
+    const matches = !q || (t.title.toLowerCase().includes(q) || (t.category||'').toLowerCase().includes(q));
+    const priorityMatch = !fp || t.priority===fp;
+    return matches && priorityMatch;
+  });
+}
+
+function pill(priority){
+  const map = {low:'priority-low', med:'priority-med', high:'priority-high'};
+  const label = {low:'Low', med:'Medium', high:'High'}[priority] || 'Med';
+  return `<span class="text-xs px-2 py-1 rounded-full ${map[priority]}">${label}</span>`;
+}
+
+function taskItem(t){
+  return `<div class="chip rounded-xl p-3 mb-2" draggable="true" data-id="${t.id}">
+    <div class="flex items-center gap-2">
+      <input type="checkbox" ${t.done?'checked':''} onclick="toggleDone('${t.id}')">
+      <div class="flex-1">
+        <div class="font-medium ${t.done?'line-through opacity-70':''}">${escapeHtml(t.title)}</div>
+        <div class="text-xs opacity-70 flex items-center gap-2 mt-1">
+          ${t.category?`<span class="chip px-2 py-0.5 rounded">${escapeHtml(t.category)}</span>`:''}
+          ${pill(t.priority)}
+          ${t.due?`<i class="fa-regular fa-calendar"></i> ${t.due}`:''}
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button title="Edit" onclick="quickEdit('${t.id}')" class="chip px-2 py-1 rounded hover:bg-white/10"><i class="fa-solid fa-pen"></i></button>
+        <button title="Delete" onclick="removeTask('${t.id}')" class="chip px-2 py-1 rounded hover:bg-white/10"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function quickEdit(id){
+  const x = state.find(t=>t.id===id);
+  const title = prompt('Edit title', x.title); if(title===null) return;
+  const category = prompt('Edit category', x.category||''); if(category===null) return;
+  const priority = prompt('Priority (low/med/high)', x.priority); if(priority===null) return;
+  const due = prompt('Due date (YYYY-MM-DD or empty)', x.due||''); if(due===null) return;
+  updateTask(id, {title, category, priority, due: due||null});
+}
+
+function renderList(){
+  const root = $('#listView');
+  const items = filtered().sort((a,b)=> (a.done-b.done) || (a.priority<b.priority) - (a.priority>b.priority) || a.createdAt-b.createdAt);
+  root.innerHTML = items.map(taskItem).join('') || emptyUI('No tasks yet.');
+}
+
+function renderCategories(){
+  const root = $('#categoriesView');
+  const byCat = {};
+  filtered().forEach(t => {
+    const c = t.category || 'Uncategorized';
+    byCat[c] = byCat[c] || [];
+    byCat[c].push(t);
+  });
+  const sections = Object.entries(byCat).sort((a,b)=>a[0].localeCompare(b[0])).map(([cat, tasks])=>`
+    <div class="mb-6">
+      <h3 class="font-semibold mb-2">${escapeHtml(cat)} <span class="text-xs opacity-70">(${tasks.length})</span></h3>
+      ${tasks.map(taskItem).join('')}
+    </div>`).join('');
+  root.innerHTML = sections || emptyUI('Nothing to show.');
+}
+
+function renderCalendar(){
+  const root = $('#calendarView');
+  const now = new Date();
+  const y = now.getFullYear(); const m = now.getMonth(); // current month
+  const first = new Date(y,m,1); const last = new Date(y,m+1,0);
+  const startDay = first.getDay(); // 0-6
+  const days = last.getDate();
+
+  const tasks = filtered().filter(t=>t.due);
+  const map = {};
+  tasks.forEach(t=> { map[t.due] = map[t.due] || []; map[t.due].push(t); });
+
+  let html = `<div class="mb-3 font-semibold">${now.toLocaleString(undefined,{month:'long', year:'numeric'})}</div>`;
+  html += `<div class="grid grid-cols-7 gap-2">`;
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d => html += `<div class="text-center text-xs opacity-70">${d}</div>`);
+  for(let i=0;i<startDay;i++) html += `<div></div>`;
+  for(let d=1; d<=days; d++){
+    const date = new Date(y,m,d);
+    const key = date.toISOString().slice(0,10);
+    const items = map[key] || [];
+    html += `<div class="chip rounded-xl p-2">
+      <div class="text-xs opacity-70">${d}</div>
+      ${items.map(t=>`<div class="mt-1 text-xs">${pill(t.priority)} ${escapeHtml(t.title)}</div>`).join('')}
+    </div>`;
+  }
+  html += `</div>`;
+  root.innerHTML = html;
+}
+
+function renderKanban(){
+  const cols = {todo:[], doing:[], done:[]};
+  filtered().forEach(t => (cols[t.status]||cols.todo).push(t));
+  ['todo','doing','done'].forEach(k => {
+    const dz = document.querySelector(`.dropzone[data-col="${k}"]`);
+    if(dz) dz.innerHTML = (cols[k].map(taskItem).join('') || emptyUI('Drop tasks here'));
+    const c = document.querySelector(`#count-${k}`);
+    if(c) c.textContent = (cols[k].length || 0) + ' tasks';
+  });
+  enableDnD();
+}
+
+function emptyUI(msg){ return `<div class="text-center opacity-70 py-8">${msg}</div>`; }
+
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;' }[m])); }
+
+function render(){
+  if(!$('#listView').classList.contains('hidden')) renderList();
+  if(!$('#categoriesView').classList.contains('hidden')) renderCategories();
+  if(!$('#calendarView').classList.contains('hidden')) renderCalendar();
+  if(!$('#kanbanView').classList.contains('hidden')) renderKanban();
+}
+
+// Drag & Drop
+function enableDnD(){
+  $$('.dropzone .chip[draggable="true"]').forEach(el => {
+    el.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', el.dataset.id);
+    });
+  });
+  $$('.dropzone').forEach(zone => {
+    zone.ondragover = e=>{ e.preventDefault(); zone.classList.add('drag-over'); };
+    zone.ondragleave = ()=> zone.classList.remove('drag-over');
+    zone.ondrop = e=>{
+      e.preventDefault();
+      zone.classList.remove('drag-over');
+      const id = e.dataTransfer.getData('text/plain');
+      const col = zone.dataset.col;
+      setStatus(id, col);
+    };
+  });
+}
+
+// Initial render
+render();
+</script>
+</body>
+</html>

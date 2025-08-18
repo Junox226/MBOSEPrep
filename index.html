@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MBOSEPrep — Study Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+  <style>
+    body{background:linear-gradient(135deg,#111827,#1f2937);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto}
+    .glass{background:rgba(255,255,255,.06);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12)}
+    .chip{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+    .chat-bubble{max-width:85%}
+    .chat-user{background:linear-gradient(135deg,#6366f1,#a78bfa)}
+    .chat-bot{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+    .hidden-el{display:none}
+  </style>
+</head>
+<body class="min-h-screen text-white">
+
+  <!-- HEADER -->
+  <header class="p-4 md:p-6 flex items-center justify-between">
+    <h1 class="text-2xl md:text-3xl font-bold"><span class="text-indigo-300">MBOSE</span>Prep</h1>
+    <div id="headerUser" class="text-sm opacity-80"></div>
+  </header>
+
+  <!-- WELCOME -->
+  <section id="welcome" class="px-4 md:px-8">
+    <div class="glass rounded-2xl p-6 md:p-10">
+      <h2 class="text-2xl md:text-4xl font-semibold mb-2">Welcome to <span class="text-indigo-300">MBOSEPrep</span></h2>
+      <p class="opacity-80 mb-6">Practice MCQs, download sample papers, and get instant help from the AI Study Assistant.</p>
+      <div class="flex gap-3">
+        <button id="btnOpenAuth" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 transition"><i class="fa-solid fa-right-to-bracket mr-2"></i>Sign In</button>
+        <button id="btnOpenAuthUp" class="px-4 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 transition"><i class="fa-solid fa-user-plus mr-2"></i>Sign Up</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- AUTH MODAL -->
+  <div id="authModal" class="fixed inset-0 bg-black/60 items-center justify-center hidden">
+    <div class="glass w-[95%] max-w-xl rounded-2xl p-4 md:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-xl font-semibold">Account</h3>
+        <button onclick="closeAuth()" class="opacity-70 hover:opacity-100"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="flex gap-2 mb-4">
+        <button id="tabSignIn" class="px-3 py-2 rounded-xl chip" onclick="switchAuthTab('in')">Sign In</button>
+        <button id="tabSignUp" class="px-3 py-2 rounded-xl chip" onclick="switchAuthTab('up')">Sign Up</button>
+      </div>
+
+      <!-- SIGN IN -->
+      <form id="formSignIn" class="space-y-3">
+        <input id="siUsername" class="w-full p-3 rounded-xl bg-gray-800 border border-gray-700" placeholder="Username" />
+        <input id="siPassword" class="w-full p-3 rounded-xl bg-gray-800 border border-gray-700" placeholder="Password" type="password" />
+        <button class="w-full px-4 py-3 rounded-xl bg-indigo-500 hover:bg-indigo-400" onclick="doSignIn(event)">Sign In</button>
+      </form>
+
+      <!-- SIGN UP -->
+      <form id="formSignUp" class="space-y-3 hidden-el">
+        <input id="suUsername" class="w-full p-3 rounded-xl bg-gray-800 border border-gray-700" placeholder="Username" />
+        <input id="suPassword" class="w-full p-3 rounded-xl bg-gray-800 border border-gray-700" placeholder="Password" type="password" />
+        <select id="suRole" class="w-full p-3 rounded-xl bg-gray-800 border border-gray-700">
+          <option value="student">Student</option>
+          <option value="teacher">Teacher</option>
+          <option value="admin">Admin</option>
+        </select>
+        <input id="suSpecial" class="w-full p-3 rounded-xl bg-gray-800 border border-gray-700" placeholder="Special code (for Teacher/Admin)" type="password" />
+        <button class="w-full px-4 py-3 rounded-xl bg-violet-500 hover:bg-violet-400" onclick="doSignUp(event)">Create Account</button>
+        <p class="text-xs opacity-70">Teacher/Admin require a special code. Keep it secret.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <section id="dashboard" class="px-4 md:px-8 hidden">
+    <div class="grid md:grid-cols-[220px_1fr] gap-4">
+      <!-- SIDEBAR -->
+      <aside class="glass rounded-2xl p-4 h-fit">
+        <div class="mb-3 text-sm opacity-75">Navigation</div>
+        <nav class="space-y-2">
+          <button class="w-full text-left px-3 py-2 rounded-xl chip hover:bg-white/10" onclick="showView('studentHome')"><i class="fa-solid fa-house mr-2"></i>Home</button>
+          <button class="w-full text-left px-3 py-2 rounded-xl chip hover:bg-white/10" onclick="showView('mcqPractice')"><i class="fa-solid fa-list-check mr-2"></i>MCQ Practice</button>
+          <button class="w-full text-left px-3 py-2 rounded-xl chip hover:bg-white/10" onclick="showView('samplePapers')"><i class="fa-solid fa-file-lines mr-2"></i>Sample Papers</button>
+          <div id="navTeacher" class="hidden">
+            <div class="text-xs uppercase opacity-60 mt-4 mb-1">Teacher</div>
+            <button class="w-full text-left px-3 py-2 rounded-xl chip hover:bg-white/10" onclick="showView('manageMcq')"><i class="fa-solid fa-pen-ruler mr-2"></i>Manage MCQs</button>
+            <button class="w-full text-left px-3 py-2 rounded-xl chip hover:bg-white/10" onclick="showView('uploadPapers')"><i class="fa-solid fa-upload mr-2"></i>Upload Papers</button>
+          </div>
+          <div id="navAdmin" class="hidden">
+            <div class="text-xs uppercase opacity-60 mt-4 mb-1">Admin</div>
+            <button class="w-full text-left px-3 py-2 rounded-xl chip hover:bg-white/10" onclick="showView('manageUsers')"><i class="fa-solid fa-users-gear mr-2"></i>Manage Users</button>
+          </div>
+          <button class="w-full text-left px-3 py-2 rounded-xl chip hover:bg-white/10 transition flex items-center gap-2"
+                  onclick="location.href='tasks.html'">
+            <i class="fa-solid fa-clipboard-check mr-2"></i>Tasks
+          </button>
+
+          <button class="w-full text-left px-3 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-500 mt-4" onclick="logout()"><i class="fa-solid fa-arrow-right-from-bracket mr-2"></i>Logout</button>
+        </nav>
+      </aside>
+
+      <!-- MAIN -->
+      <main class="space-y-4">
+
+        <!-- HOME -->
+        <div id="view-studentHome" class="glass rounded-2xl p-5">
+          <h3 class="text-xl font-semibold mb-1">Dashboard</h3>
+          <p class="opacity-80">Choose a section from the sidebar. Your role controls what you can do.</p>
+          <div class="flex gap-2 mt-4">
+            <span class="chip px-3 py-1 rounded-full" id="chipRole"></span>
+            <span class="chip px-3 py-1 rounded-full" id="chipUser"></span>
+          </div>
+        </div>
+
+        <!-- MCQ PRACTICE -->
+        <div id="view-mcqPractice" class="glass rounded-2xl p-5 hidden">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xl font-semibold">MCQ Practice</h3>
+            <button class="px-3 py-2 rounded-xl chip hover:bg-white/10" onclick="loadMcqList()">Refresh</button>
+          </div>
+          <div id="mcqList" class="space-y-3"></div>
+          <div id="mcqPlay" class="hidden mt-4">
+            <div class="mb-2 font-semibold" id="mcqQ"></div>
+            <div id="mcqOpts" class="space-y-2"></div>
+            <button class="mt-3 px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400" onclick="nextMcq()">Next</button>
+            <div id="mcqScore" class="mt-3 opacity-80"></div>
+          </div>
+        </div>
+
+        <!-- SAMPLE PAPERS (student view) -->
+        <div id="view-samplePapers" class="glass rounded-2xl p-5 hidden">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xl font-semibold">Sample Papers</h3>
+            <button class="px-3 py-2 rounded-xl chip hover:bg-white/10" onclick="renderPapers()">Refresh</button>
+          </div>
+          <div id="papersList" class="space-y-3"></div>
+        </div>
+
+        <!-- MANAGE MCQ (teacher/admin) -->
+        <div id="view-manageMcq" class="glass rounded-2xl p-5 hidden">
+          <h3 class="text-xl font-semibold mb-3">Manage MCQs</h3>
+          <form class="grid md:grid-cols-2 gap-3" onsubmit="addMcq(event)">
+            <input id="mQ" class="p-3 rounded-xl bg-gray-800 border border-gray-700" placeholder="Question" required />
+            <input id="mA" class="p-3 rounded-xl bg-gray-800 border border-gray-700" placeholder="Option A" required />
+            <input id="mB" class="p-3 rounded-xl bg-gray-800 border border-gray-700" placeholder="Option B" required />
+            <input id="mC" class="p-3 rounded-xl bg-gray-800 border border-gray-700" placeholder="Option C" required />
+            <input id="mD" class="p-3 rounded-xl bg-gray-800 border border-gray-700" placeholder="Option D" required />
+            <select id="mCorrect" class="p-3 rounded-xl bg-gray-800 border border-gray-700">
+              <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
+            </select>
+            <button class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 md:col-span-2"><i class="fa-solid fa-plus mr-2"></i>Add Question</button>
+          </form>
+          <div id="manageMcqList" class="space-y-2 mt-4"></div>
+        </div>
+
+        <!-- UPLOAD PAPERS (teacher/admin) -->
+        <div id="view-uploadPapers" class="glass rounded-2xl p-5 hidden">
+          <h3 class="text-xl font-semibold mb-3">Upload Sample Papers</h3>
+          <form class="grid md:grid-cols-[1fr_1fr_auto] gap-3 items-center" onsubmit="uploadPaper(event)">
+            <input id="paperTitle" class="p-3 rounded-xl bg-gray-800 border border-gray-700" placeholder="Paper title (e.g., Math 2024)" required />
+            <input id="paperClass" class="p-3 rounded-xl bg-gray-800 border border-gray-700" placeholder="Class/Subject" required />
+            <input id="paperFile" type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" class="p-3 rounded-xl bg-gray-800 border border-gray-700" required />
+            <button class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 md:col-span-3"><i class="fa-solid fa-upload mr-2"></i>Upload</button>
+          </form>
+          <div id="uploadList" class="space-y-2 mt-4"></div>
+        </div>
+
+        <!-- MANAGE USERS (admin) -->
+        <div id="view-manageUsers" class="glass rounded-2xl p-5 hidden">
+          <h3 class="text-xl font-semibold mb-3">Manage Users</h3>
+          <div id="usersList" class="space-y-2"></div>
+        </div>
+
+      </main>
+    </div>
+  </section>
+
+  <!-- FLOATING CHATBOT -->
+  <div id="chatbot" class="fixed bottom-4 right-4 w-80 h-96 glass rounded-2xl hidden flex-col shadow-xl">
+    <div class="p-3 border-b border-white/10 flex items-center justify-between">
+      <div class="font-semibold text-sm">AI Study Assistant</div>
+      <button onclick="toggleChat()" class="opacity-70 hover:opacity-100"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="chatMessages" class="flex-1 overflow-y-auto p-3 space-y-2 flex flex-col">
+      <div class="chat-bubble chat-bot p-3 rounded-xl"><p class="text-sm">Hi! Ask me anything about your studies—summaries, explanations, or quick quizzes.</p></div>
+    </div>
+    <div class="p-3 border-t border-white/10 flex gap-2">
+      <input id="chatInput" class="flex-1 p-2 rounded-xl bg-gray-800 border border-gray-700 text-sm" placeholder="Type your question..." />
+      <button onclick="sendChatMessage()" class="px-3 rounded-xl bg-indigo-500 hover:bg-indigo-400"><i class="fa-solid fa-paper-plane"></i></button>
+    </div>
+  </div>
+  <button id="chatBtn" onclick="toggleChat()" class="fixed bottom-4 right-4 w-12 h-12 rounded-full bg-indigo-500 hover:bg-indigo-400 flex items-center justify-center shadow-lg"><i class="fa-solid fa-comments"></i></button>
+
+  <script>
+    /* ==============================
+       SIMPLE STATE / STORAGE
+    ===============================*/
+    const LS = {
+      get(k, def){ try{return JSON.parse(localStorage.getItem(k)) ?? def}catch{ return def } },
+      set(k, v){ localStorage.setItem(k, JSON.stringify(v)) }
+    };
+
+    // Seed data (first run)
+    if(!LS.get('seeded')){
+      const demoMcq=[
+        {id:crypto.randomUUID(),q:'What is 2 + 2?',A:'3',B:'4',C:'5',D:'22',correct:'B'},
+        {id:crypto.randomUUID(),q:'Water chemical formula is?',A:'H2O',B:'CO2',C:'NaCl',D:'O2',correct:'A'}
+      ];
+      LS.set('mcqs', demoMcq);
+      LS.set('papers', []);
+      // default admin for testing
+      const users=[{username:'admin',password:'admin123',role:'admin'}];
+      LS.set('users', users);
+      LS.set('seeded', true);
+    }
+
+    // SPECIAL CODES (kept client-side; visible in source; change these)
+    const TEACHER_CODE = 'TEACHER2025';
+    const ADMIN_CODE   = 'ADMIN2025';
+
+    let sessionUser = LS.get('sessionUser', null);
+
+    /* ==============================
+       AUTH
+    ===============================*/
+    const authModal = document.getElementById('authModal');
+    const formSignIn = document.getElementById('formSignIn');
+    const formSignUp = document.getElementById('formSignUp');
+    const tabSignIn = document.getElementById('tabSignIn');
+    const tabSignUp = document.getElementById('tabSignUp');
+
+    document.getElementById('btnOpenAuth').onclick = ()=>openAuth('in');
+    document.getElementById('btnOpenAuthUp').onclick = ()=>openAuth('up');
+
+    function openAuth(which='in'){ authModal.classList.remove('hidden'); switchAuthTab(which); }
+    function closeAuth(){ authModal.classList.add('hidden'); }
+
+    function switchAuthTab(which){
+      if(which==='in'){
+        formSignIn.classList.remove('hidden-el');
+        formSignUp.classList.add('hidden-el');
+        tabSignIn.classList.add('bg-white/10'); tabSignUp.classList.remove('bg-white/10');
+      }else{
+        formSignUp.classList.remove('hidden-el');
+        formSignIn.classList.add('hidden-el');
+        tabSignUp.classList.add('bg-white/10'); tabSignIn.classList.remove('bg-white/10');
+      }
+    }
+
+    function doSignUp(e){
+      e.preventDefault();
+      const username = document.getElementById('suUsername').value.trim();
+      const password = document.getElementById('suPassword').value;
+      const role = document.getElementById('suRole').value;
+      const special = document.getElementById('suSpecial').value;
+
+      if(!username || !password){ alert('Username and password required'); return; }
+      const users = LS.get('users', []);
+      if(users.some(u=>u.username===username)){ alert('Username already exists'); return; }
+
+      if(role==='teacher' && special!==TEACHER_CODE){ alert('Invalid teacher code'); return; }
+      if(role==='admin' && special!==ADMIN_CODE){ alert('Invalid admin code'); return; }
+
+      users.push({username,password,role});
+      LS.set('users', users);
+      alert('Account created. You can sign in now.');
+      switchAuthTab('in');
+    }
+
+    function doSignIn(e){
+      e.preventDefault();
+      const username = document.getElementById('siUsername').value.trim();
+      const password = document.getElementById('siPassword').value;
+      const users = LS.get('users', []);
+      const found = users.find(u=>u.username===username && u.password===password);
+      if(!found){ alert('Invalid credentials'); return; }
+      sessionUser = {username:found.username, role:found.role};
+      LS.set('sessionUser', sessionUser);
+      closeAuth();
+      onLogin();
+    }
+
+    function logout(){
+      sessionUser = null;
+      localStorage.removeItem('sessionUser');
+      document.getElementById('dashboard').classList.add('hidden');
+      document.getElementById('welcome').classList.remove('hidden');
+      document.getElementById('headerUser').innerHTML='';
+    }
+
+    function onLogin(){
+      document.getElementById('welcome').classList.add('hidden');
+      document.getElementById('dashboard').classList.remove('hidden');
+      document.getElementById('headerUser').innerHTML = `<span class="opacity-80">Signed in as</span> <span class="ml-1 px-2 py-1 rounded chip">${sessionUser.username}</span>`;
+      document.getElementById('navTeacher').classList.toggle('hidden', !(sessionUser.role==='teacher' || sessionUser.role==='admin'));
+      document.getElementById('navAdmin').classList.toggle('hidden', sessionUser.role!=='admin');
+      document.getElementById('chipRole').textContent = 'Role: '+sessionUser.role;
+      document.getElementById('chipUser').textContent = 'User: '+sessionUser.username;
+      showView('studentHome');
+      loadMcqList();
+      renderPapers();
+      renderUsers();
+    }
+
+    if(sessionUser){ onLogin(); }
+
+    /* ==============================
+       VIEWS
+    ===============================*/
+    function showView(id){
+      Array.from(document.querySelectorAll('[id^=view-]')).forEach(el=>el.classList.add('hidden'));
+      document.getElementById('view-'+id).classList.remove('hidden');
+    }
+
+    /* ==============================
+       MCQ — PRACTICE + MANAGE
+    ===============================*/
+    let quizIndex=0, quizScore=0, quizSet=[];
+
+    function loadMcqList(){
+      const list = document.getElementById('mcqList');
+      const items = LS.get('mcqs', []);
+      if(items.length===0){ list.innerHTML='<div class="opacity-70">No questions yet.</div>'; return; }
+      list.innerHTML = `<div class="opacity-80 mb-2">${items.length} questions available</div>
+        <button class="px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400" onclick="startQuiz()"><i class='fa-solid fa-play mr-2'></i>Start Quiz</button>`;
+
+      // Manage table (teacher/admin)
+      const canManage = sessionUser && (sessionUser.role==='teacher' || sessionUser.role==='admin');
+      const manageWrap = document.getElementById('manageMcqList');
+      if(canManage){
+        manageWrap.innerHTML = '';
+        items.forEach(q => {
+          const row = document.createElement('div');
+          row.className='flex items-center justify-between chip rounded-xl px-3 py-2';
+          row.innerHTML=`<div class="text-sm">${q.q}</div>
+            <div class="text-xs opacity-70">A:${q.A} B:${q.B} C:${q.C} D:${q.D} • Correct: ${q.correct}</div>
+            <div class="flex gap-2">
+              <button class="px-2 py-1 rounded bg-yellow-600/70 hover:bg-yellow-500 text-xs" onclick="editMcq('${q.id}')"><i class="fa-regular fa-pen-to-square"></i></button>
+              <button class="px-2 py-1 rounded bg-rose-600/80 hover:bg-rose-500 text-xs" onclick="deleteMcq('${q.id}')"><i class="fa-regular fa-trash-can"></i></button>
+            </div>`;
+          manageWrap.appendChild(row);
+        });
+      }
+    }
+
+    function startQuiz(){
+      quizSet = LS.get('mcqs', []).slice();
+      // shuffle
+      for(let i=quizSet.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [quizSet[i],quizSet[j]]=[quizSet[j],quizSet[i]] }
+      quizIndex=0; quizScore=0;
+      document.getElementById('mcqPlay').classList.remove('hidden');
+      showQuestion();
+    }
+
+    function showQuestion(){
+      if(quizIndex>=quizSet.length){
+        document.getElementById('mcqQ').textContent = 'Finished!';
+        document.getElementById('mcqOpts').innerHTML='';
+        document.getElementById('mcqScore').textContent = `Score: ${quizScore} / ${quizSet.length}`;
+        return;
+      }
+      const q = quizSet[quizIndex];
+      document.getElementById('mcqQ').textContent = q.q;
+      const opts = ['A','B','C','D'].map(k => {
+        return `<button class="w-full text-left px-3 py-2 rounded-xl chip hover:bg-white/10"
+          onclick="chooseOpt('${k}')">${k}. ${q[k]}</button>`
+      }).join('');
+      document.getElementById('mcqOpts').innerHTML = opts;
+      document.getElementById('mcqScore').textContent = `Question ${quizIndex+1} of ${quizSet.length} • Score ${quizScore}`;
+    }
+
+    function chooseOpt(k){
+      const correct = quizSet[quizIndex].correct;
+      if(k===correct){ quizScore++; alert('Correct!'); }
+      else{ alert('Wrong! Correct answer: '+correct); }
+      quizIndex++;
+      showQuestion();
+    }
+
+    function nextMcq(){ quizIndex++; showQuestion(); }
+
+    function addMcq(e){
+      e.preventDefault();
+      if(!(sessionUser && (sessionUser.role==='teacher'||sessionUser.role==='admin'))){ alert('Only teacher/admin'); return; }
+      const mcqs = LS.get('mcqs', []);
+      const q = {
+        id: crypto.randomUUID(),
+        q: document.getElementById('mQ').value.trim(),
+        A: document.getElementById('mA').value.trim(),
+        B: document.getElementById('mB').value.trim(),
+        C: document.getElementById('mC').value.trim(),
+        D: document.getElementById('mD').value.trim(),
+        correct: document.getElementById('mCorrect').value
+      };
+      mcqs.push(q); LS.set('mcqs', mcqs);
+      document.getElementById('mQ').value=document.getElementById('mA').value=document.getElementById('mB').value=document.getElementById('mC').value=document.getElementById('mD').value='';
+      loadMcqList();
+      alert('MCQ added');
+    }
+
+    function editMcq(id){
+      const mcqs = LS.get('mcqs', []);
+      const i = mcqs.findIndex(x=>x.id===id); if(i<0) return;
+      const q = mcqs[i];
+      const nq = prompt('Edit question:', q.q); if(nq===null) return;
+      const nA = prompt('Edit option A:', q.A); if(nA===null) return;
+      const nB = prompt('Edit option B:', q.B); if(nB===null) return;
+      const nC = prompt('Edit option C:', q.C); if(nC===null) return;
+      const nD = prompt('Edit option D:', q.D); if(nD===null) return;
+      const nc = prompt('Correct (A/B/C/D):', q.correct); if(nc===null) return;
+      mcqs[i] = { ...q, q:nq, A:nA, B:nB, C:nC, D:nD, correct:nc.toUpperCase() };
+      LS.set('mcqs', mcqs);
+      loadMcqList();
+    }
+
+    function deleteMcq(id){
+      if(!confirm('Delete this question?')) return;
+      const mcqs = LS.get('mcqs', []).filter(x=>x.id!==id);
+      LS.set('mcqs', mcqs);
+      loadMcqList();
+    }
+
+    /* ==============================
+       SAMPLE PAPERS
+    ===============================*/
+    function uploadPaper(e){
+      e.preventDefault();
+      if(!(sessionUser && (sessionUser.role==='teacher'||sessionUser.role==='admin'))){ alert('Only teacher/admin'); return; }
+      const title = document.getElementById('paperTitle').value.trim();
+      const clazz = document.getElementById('paperClass').value.trim();
+      const file = document.getElementById('paperFile').files[0];
+      if(!file){ alert('Choose a file'); return; }
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        const papers = LS.get('papers', []);
+        papers.push({ id:crypto.randomUUID(), title, clazz, mime:file.type, dataUrl: reader.result, uploadedBy: sessionUser.username, ts: Date.now() });
+        LS.set('papers', papers);
+        document.getElementById('paperTitle').value=''; document.getElementById('paperClass').value=''; document.getElementById('paperFile').value='';
+        renderPapers(); renderUploadList();
+        alert('Uploaded');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderPapers(){
+      const wrap = document.getElementById('papersList');
+      const papers = LS.get('papers', []);
+      if(papers.length===0){ wrap.innerHTML='<div class="opacity-70">No papers yet.</div>'; return; }
+      wrap.innerHTML = '';
+      papers.forEach(p=>{
+        const card = document.createElement('div');
+        card.className='chip rounded-xl p-3 flex items-center justify-between';
+        const d = new Date(p.ts);
+        card.innerHTML = `<div>
+            <div class='font-semibold'>${p.title}</div>
+            <div class='text-xs opacity-70'>${p.clazz} • by ${p.uploadedBy} • ${d.toLocaleString()}</div>
+          </div>
+          <div class='flex gap-2'>
+            <a download='${p.title.replace(/\\W+/g,"_")}' href='${p.dataUrl}' class='px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-sm'><i class="fa-solid fa-download mr-1"></i>Download</a>
+            ${sessionUser && (sessionUser.role==='teacher'||sessionUser.role==='admin') ? `<button class='px-3 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-500 text-sm' onclick="deletePaper('${p.id}')"><i class='fa-regular fa-trash-can mr-1'></i>Delete</button>`:''}
+          </div>`;
+        wrap.appendChild(card);
+      });
+      renderUploadList();
+    }
+
+    function renderUploadList(){
+      const wrap = document.getElementById('uploadList');
+      if(!wrap) return;
+      const papers = LS.get('papers', []);
+      wrap.innerHTML = papers.map(p=>`<div class='chip rounded-xl p-2 text-sm flex items-center justify-between'>
+        <div>${p.title} <span class='opacity-60'>(${p.clazz})</span></div>
+        <div class='text-xs opacity-60'>by ${p.uploadedBy}</div>
+      </div>`).join('');
+    }
+
+    function deletePaper(id){
+      if(!confirm('Delete this paper?')) return;
+      const papers = LS.get('papers', []).filter(x=>x.id!==id);
+      LS.set('papers', papers);
+      renderPapers();
+    }
+
+    /* ==============================
+       ADMIN — USERS
+    ===============================*/
+    function renderUsers(){
+      const wrap = document.getElementById('usersList');
+      if(!wrap) return;
+      const users = LS.get('users', []);
+      if(!(sessionUser && sessionUser.role==='admin')){ wrap.innerHTML = '<div class="opacity-70">Admins only.</div>'; return; }
+      wrap.innerHTML = users.map(u=>`
+        <div class="chip rounded-xl p-2 flex items-center justify-between">
+          <div class="text-sm">${u.username} <span class="opacity-60">(${u.role})</span></div>
+          <div class="flex gap-2">
+            <button class="px-2 py-1 rounded bg-yellow-600/70 hover:bg-yellow-500 text-xs" onclick="promoteUser('${u.username}')"><i class="fa-solid fa-user-up mr-1"></i>Promote</button>
+            <button class="px-2 py-1 rounded bg-rose-600/80 hover:bg-rose-500 text-xs" onclick="removeUser('${u.username}')"><i class="fa-regular fa-trash-can mr-1"></i>Remove</button>
+          </div>
+        </div>`).join('');
+    }
+    function promoteUser(username){
+      const users = LS.get('users', []);
+      const i = users.findIndex(u=>u.username===username);
+      if(i<0) return;
+      const newRole = prompt('Set new role (student/teacher/admin):', users[i].role);
+      if(!newRole) return;
+      if(!['student','teacher','admin'].includes(newRole)) return alert('Invalid role');
+      users[i].role = newRole;
+      LS.set('users', users);
+      renderUsers();
+    }
+    function removeUser(username){
+      if(!confirm('Remove user '+username+'?')) return;
+      const users = LS.get('users', []).filter(u=>u.username!==username);
+      LS.set('users', users);
+      renderUsers();
+    }
+
+    /* ==============================
+       CHATBOT (OpenAI)
+    ===============================*/
+    function toggleChat(){ document.getElementById('chatbot').classList.toggle('hidden'); }
+
+    let chatHistory = [];
+    document.getElementById('chatInput').addEventListener('keypress', e=>{ if(e.key==='Enter') sendChatMessage(); });
+
+    async function sendChatMessage(){
+      const input = document.getElementById('chatInput');
+      const msg = input.value.trim();
+      if(!msg) return;
+      addChatBubble(msg, 'user');
+      input.value='';
+
+      const typing = addChatBubble('...', 'bot');
+
+      chatHistory.push({role:'system',content:'You are a helpful study assistant for school students. Give concise, clear answers, add steps for solutions when helpful, and offer a quick practice question when relevant.'});
+      chatHistory.push({role:'user',content:msg});
+
+      try{
+        const res = await fetch('https://api.openai.com/v1/chat/completions',{
+          method:'POST',
+          headers:{
+            'Content-Type':'application/json',
+            'Authorization':'Bearer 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'
+          },
+          body: JSON.stringify({ model:'gpt-3.5-turbo', messages: chatHistory })
+        });
+        const data = await res.json();
+        typing.remove();
+        if(data?.choices?.length){
+          const reply = data.choices[0].message.content.trim();
+          addChatBubble(reply,'bot');
+          chatHistory.push({role:'assistant',content:reply});
+        }else{
+          addChatBubble('⚠️ No response from AI.', 'bot');
+        }
+      }catch(err){
+        typing.remove();
+        addChatBubble('⚠️ Error connecting to AI.', 'bot');
+        console.error(err);
+      }
+    }
+
+    function addChatBubble(text, who){
+      const area = document.getElementById('chatMessages');
+      const el = document.createElement('div');
+      el.className = 'chat-bubble p-3 rounded-xl '+(who==='user'?'chat-user self-end':'chat-bot self-start');
+      el.innerHTML = `<div class="text-sm whitespace-pre-wrap">${text}</div>`;
+      area.appendChild(el);
+      area.scrollTop = area.scrollHeight;
+      return el;
+    }
+  </script>
+</body>
+</html>
